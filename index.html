@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neuvita - Gestão Inteligente</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        :root {
+            --neu-primary: #001f3f;
+            --neu-accent: #007bff;
+            --neu-bg: #f8f9fa;
+            --neu-card: #ffffff;
+            --status-ok: #28a745;
+            --status-warn: #ffc107;
+            --status-danger: #dc3545;
+            --text: #2d3436;
+        }
+
+        body { 
+            font-family: -apple-system, system-ui, sans-serif;
+            margin: 0; background: var(--neu-bg); color: var(--text); padding-bottom: 100px;
+        }
+
+        header {
+            background: var(--neu-primary); color: white; padding: 15px 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; z-index: 100; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        /* --- UI Components --- */
+        .search-area { padding: 15px; background: white; }
+        .search-area input {
+            width: 100%; padding: 14px; border: 1px solid #dfe6e9; border-radius: 12px; 
+            box-sizing: border-box; outline: none; font-size: 16px; background: #f1f3f5;
+        }
+
+        .pills { 
+            display: flex; overflow-x: auto; padding: 10px 15px; gap: 8px; background: white; 
+            scrollbar-width: none; border-bottom: 1px solid #eee;
+        }
+        .pill {
+            padding: 8px 18px; border-radius: 25px; background: #eee; border: none;
+            white-space: nowrap; font-size: 13px; cursor: pointer; font-weight: 600; transition: 0.2s;
+        }
+        .pill.active { background: var(--neu-primary); color: white; }
+
+        .list { padding: 15px; display: grid; gap: 15px; }
+        
+        /* --- Cards --- */
+        .card {
+            background: var(--neu-card); padding: 12px; border-radius: 12px;
+            display: flex; align-items: center; box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border-left: 6px solid #ccc; position: relative; transition: transform 0.1s;
+        }
+        .card:active { transform: scale(0.98); }
+        .card.verde { border-left-color: var(--status-ok); }
+        .card.amarelo { border-left-color: var(--status-warn); }
+        .card.vermelho { border-left-color: var(--status-danger); }
+
+        .card-img-thumb { 
+            width: 70px; height: 70px; border-radius: 10px; object-fit: cover; 
+            margin-right: 15px; background: #f0f0f0; flex-shrink: 0; overflow: hidden;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .card-img-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .card-info h3 { margin: 0; font-size: 16px; color: #2d3436; }
+        .card-info p { margin: 2px 0; font-size: 12px; color: #636e72; }
+
+        .lote-tag { 
+            font-size: 11px; background: #f1f3f5; padding: 3px 8px; border-radius: 6px; 
+            margin: 4px 4px 0 0; display: inline-block; border: 1px solid #e9ecef;
+        }
+
+        /* --- Modais --- */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); align-items: flex-end; z-index: 1000; }
+        .modal-content { 
+            background: white; width: 100%; padding: 25px; border-radius: 24px 24px 0 0; 
+            box-sizing: border-box; max-height: 92vh; overflow-y: auto; 
+        }
+        
+        /* --- Estilo Lista Categorias --- */
+        .cat-manager-item {
+            display: flex; justify-content: space-between; align-items: center;
+            background: #f8f9fa; padding: 12px; border-radius: 10px; margin-bottom: 8px;
+            border: 1px solid #eee;
+        }
+        .btn-del-cat { background: none; border: none; color: var(--status-danger); font-size: 18px; cursor: pointer; }
+
+        .foto-preview { 
+            width: 100%; height: 160px; background: #f1f3f5; border-radius: 15px; 
+            margin-bottom: 20px; display: flex; align-items: center; justify-content: center; 
+            overflow: hidden; border: 2px dashed #ced4da; cursor: pointer;
+        }
+        .foto-preview img { width: 100%; height: 100%; object-fit: cover; }
+
+        #reader { width: 100%; border-radius: 12px; overflow: hidden; margin-bottom: 15px; display: none; background: #000; }
+        .btn-scan { 
+            background: #f8f9fa; border: 1px solid #dee2e6; padding: 12px; border-radius: 8px; 
+            width: 100%; margin-bottom: 15px; font-weight: bold; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+
+        .lote-row { background: #f8f9fa; padding: 12px; border-radius: 12px; margin-bottom: 10px; position: relative; border: 1px solid #e9ecef; }
+        .btn-remove-lote { position: absolute; top: 8px; right: 8px; color: #ff7675; border: none; background: none; font-size: 18px; cursor: pointer; }
+        
+        input, select { width: 100%; padding: 14px; margin: 8px 0; border: 1px solid #dee2e6; border-radius: 10px; box-sizing: border-box; font-size: 16px; }
+        .btn-save { background: var(--neu-primary); color: white; border: none; padding: 18px; width: 100%; border-radius: 12px; font-weight: bold; font-size: 16px; margin-top: 10px; }
+        .btn-add-lote { background: #e3f2fd; color: #1976d2; border: 1px dashed #1976d2; padding: 12px; width: 100%; border-radius: 10px; font-weight: bold; margin-bottom: 20px; }
+
+        .fab-container { position: fixed; bottom: 25px; right: 25px; }
+        .btn-fab { width: 65px; height: 65px; border-radius: 50%; border: none; color: white; background: var(--neu-primary); box-shadow: 0 6px 16px rgba(0,0,0,0.3); font-size: 30px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="font-weight: 900; letter-spacing: 1px; font-size: 20px;">NEUVITA</div>
+    <div style="display: flex; gap: 8px;">
+        <button onclick="abrirModalCat()" style="background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.3); color:white; border-radius:8px; padding:8px 12px; font-size: 12px; font-weight: 600;">Categorias</button>
+        <button onclick="gerarRelatorio()" style="background:white; color:var(--neu-primary); border:none; border-radius:8px; padding:8px 12px; font-size: 12px; font-weight: 700;">Relatório</button>
+    </div>
+</header>
+
+<div class="search-area">
+    <input type="text" id="buscador" placeholder="🔎 Pesquisar produto ou categoria..." oninput="render()">
+</div>
+
+<div class="pills" id="pills"></div>
+<div class="list" id="lista"></div>
+
+<div class="fab-container">
+    <button class="btn-fab" onclick="abrirModalItem()">+</button>
+</div>
+
+<div id="modalItem" class="modal">
+    <div class="modal-content">
+        <h2 id="modalTitulo" style="margin-top:0">Novo Produto</h2>
+        
+        <div id="reader"></div>
+        <button class="btn-scan" id="btnToggleScan" onclick="toggleScanner()">
+            📷 Ler Código de Barras
+        </button>
+
+        <div class="foto-preview" onclick="document.getElementById('inputFoto').click()">
+            <div id="placeholderFoto">📸 Adicionar Foto</div>
+            <img id="imgPreview" src="" style="display:none">
+        </div>
+        <input type="file" id="inputFoto" accept="image/*" capture="environment" style="display:none" onchange="processarImagem(this)">
+
+        <label>Código de Barras</label>
+        <input type="text" id="codigo" placeholder="EAN / Código lido">
+
+        <label>Nome do Produto</label>
+        <input type="text" id="nome" placeholder="Ex: Iogurte Natural">
+        
+        <label>Categoria</label>
+        <select id="categoria"></select>
+        
+        <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
+        <h4 style="margin:0">Lotes e Validades</h4>
+        <div id="containerLotes"></div>
+        <button type="button" class="btn-add-lote" onclick="addLoteInput()">+ Nova Validade</button>
+        
+        <button class="btn-save" onclick="salvar()">💾 Salvar Produto</button>
+        <button id="btnExcluir" onclick="excluir()" style="background:none; border:none; color:var(--status-danger); width:100%; margin-top:15px; font-weight:bold; display:none;">Remover Produto</button>
+        <button onclick="fecharModais()" style="background:none; border:none; width:100%; padding:15px; color:#95a5a6; font-weight:600;">Fechar</button>
+    </div>
+</div>
+
+<div id="modalCat" class="modal">
+    <div class="modal-content">
+        <h3 style="margin-top:0">Categorias</h3>
+        
+        <div id="catManagerList" style="margin-bottom: 20px;"></div>
+
+        <hr style="border:0; border-top:1px solid #eee; margin: 20px 0;">
+        <h4>Nova Categoria</h4>
+        <input type="text" id="catNome" placeholder="Nome (Ex: Congelados)">
+        <label>Alerta Amarelo (dias)</label>
+        <input type="number" id="catAlerta" value="30">
+        <label>Urgência Vermelho (dias)</label>
+        <input type="number" id="catUrgencia" value="15">
+        <button class="btn-save" onclick="addCat()">Criar Categoria</button>
+        <button onclick="fecharModais()" style="background:none; border:none; width:100%; padding:15px; color:#666;">Fechar</button>
+    </div>
+</div>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('neuvita_v4')) || { 
+        cats: [
+            { nome: 'Todos', alerta: 30, urgencia: 15 },
+            { nome: 'Geral', alerta: 30, urgencia: 15 }
+        ], 
+        itens: [] 
+    };
+
+    let editId = null;
+    let filtro = 'Todos';
+    let currentFotoBase64 = null;
+    let html5QrCode = null;
+
+    function salvarDB() { localStorage.setItem('neuvita_v4', JSON.stringify(db)); render(); }
+
+    function fecharModais() { 
+        document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'); 
+        if(html5QrCode) pararScanner();
+        editId = null; 
+    }
+
+    function processarImagem(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.src = e.target.result;
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const max_size = 400;
+                    let width = img.width; let height = img.height;
+                    if (width > height) { if (width > max_size) { height *= max_size / width; width = max_size; } }
+                    else { if (height > max_size) { width *= max_size / height; height = max_size; } }
+                    canvas.width = width; canvas.height = height;
+                    canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+                    currentFotoBase64 = canvas.toDataURL('image/jpeg', 0.7);
+                    document.getElementById('imgPreview').src = currentFotoBase64;
+                    document.getElementById('imgPreview').style.display = 'block';
+                    document.getElementById('placeholderFoto').style.display = 'none';
+                }
+            }
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    async function toggleScanner() {
+        const readerDiv = document.getElementById('reader');
+        const btn = document.getElementById('btnToggleScan');
+        if (readerDiv.style.display === 'block') { pararScanner(); } 
+        else {
+            readerDiv.style.display = 'block';
+            btn.innerText = "🛑 Parar Câmera";
+            html5QrCode = new Html5Qrcode("reader");
+            try {
+                await html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 150 } }, (text) => {
+                    document.getElementById('codigo').value = text;
+                    const existente = db.itens.find(i => i.codigo === text);
+                    if(existente && !editId) { if(confirm("Produto já cadastrado. Editar?")) editar(existente.id); }
+                    pararScanner();
+                });
+            } catch (err) { alert("Câmera não disponível."); pararScanner(); }
+        }
+    }
+
+    function pararScanner() {
+        if(html5QrCode) {
+            html5QrCode.stop().then(() => {
+                document.getElementById('reader').style.display = 'none';
+                document.getElementById('btnToggleScan').innerText = "📷 Ler Código de Barras";
+            }).catch(()=>{});
+        }
+    }
+
+    function abrirModalCat() {
+        const container = document.getElementById('catManagerList');
+        // Não permite deletar 'Todos' nem 'Geral'
+        const deletaveis = db.cats.filter(c => c.nome !== 'Todos' && c.nome !== 'Geral');
+        container.innerHTML = deletaveis.map(c => `
+            <div class="cat-manager-item">
+                <span><b>${c.nome}</b> <small>(${c.alerta}d/ ${c.urgencia}d)</small></span>
+                <button class="btn-del-cat" onclick="excluirCat('${c.nome}')">🗑️</button>
+            </div>
+        `).join('');
+        if(deletaveis.length === 0) container.innerHTML = '<p style="color:#999; font-size:13px">Nenhuma categoria personalizada.</p>';
+        document.getElementById('modalCat').style.display = 'flex';
+    }
+
+    function excluirCat(nome) {
+        if(confirm(`Excluir categoria "${nome}"? Itens nela vinculados serão movidos para "Geral".`)) {
+            db.itens.forEach(it => { if(it.cat === nome) it.cat = 'Geral'; });
+            db.cats = db.cats.filter(c => c.nome !== nome);
+            if(filtro === nome) filtro = 'Todos';
+            salvarDB();
+            abrirModalCat();
+        }
+    }
+
+    function addCat() {
+        const n = document.getElementById('catNome').value.trim();
+        if(n && !db.cats.find(c => c.nome.toLowerCase() === n.toLowerCase())) {
+            db.cats.push({ nome: n, alerta: document.getElementById('catAlerta').value, urgencia: document.getElementById('catUrgencia').value });
+            document.getElementById('catNome').value = '';
+            salvarDB();
+            abrirModalCat();
+        }
+    }
+
+    function abrirModalItem() {
+        editId = null; currentFotoBase64 = null;
+        document.getElementById('modalTitulo').innerText = "Novo Produto";
+        document.getElementById('nome').value = '';
+        document.getElementById('codigo').value = '';
+        document.getElementById('containerLotes').innerHTML = '';
+        document.getElementById('imgPreview').style.display = 'none';
+        document.getElementById('placeholderFoto').style.display = 'block';
+        document.getElementById('btnExcluir').style.display = 'none';
+        const sel = document.getElementById('categoria');
+        sel.innerHTML = db.cats.filter(c => c.nome !== 'Todos').map(c => `<option value="${c.nome}">${c.nome}</option>`).join('');
+        addLoteInput();
+        document.getElementById('modalItem').style.display = 'flex';
+    }
+
+    function addLoteInput(data = '', qtd = 1) {
+        const div = document.createElement('div');
+        div.className = 'lote-row';
+        div.innerHTML = `
+            <button class="btn-remove-lote" onclick="this.parentElement.remove()">✕</button>
+            <div style="display:flex; gap:10px;">
+                <div style="flex:2"><label style="font-size:11px">VALIDADE</label><input type="date" class="lote-data" value="${data}"></div>
+                <div style="flex:1"><label style="font-size:11px">QTD</label><input type="number" class="lote-qtd" value="${qtd}"></div>
+            </div>
+        `;
+        document.getElementById('containerLotes').appendChild(div);
+    }
+
+    function salvar() {
+        const nome = document.getElementById('nome').value;
+        const codigo = document.getElementById('codigo').value;
+        const cat = document.getElementById('categoria').value;
+        const lotes = Array.from(document.querySelectorAll('.lote-row')).map(row => ({
+            data: row.querySelector('.lote-data').value,
+            qtd: row.querySelector('.lote-qtd').value
+        })).filter(l => l.data);
+        if(!nome || lotes.length === 0) return alert("Preencha Nome e Validade!");
+        const obj = { id: editId || Date.now(), nome, codigo, cat, lotes, foto: currentFotoBase64 };
+        if(editId) { const idx = db.itens.findIndex(i => i.id === editId); db.itens[idx] = obj; }
+        else { db.itens.push(obj); }
+        salvarDB(); fecharModais();
+    }
+
+    function editar(id) {
+        const it = db.itens.find(i => i.id === id);
+        abrirModalItem();
+        editId = id;
+        document.getElementById('modalTitulo').innerText = "Editar Item";
+        document.getElementById('nome').value = it.nome;
+        document.getElementById('codigo').value = it.codigo || '';
+        document.getElementById('categoria').value = it.cat;
+        document.getElementById('containerLotes').innerHTML = '';
+        it.lotes.forEach(l => addLoteInput(l.data, l.qtd));
+        if(it.foto) {
+            currentFotoBase64 = it.foto;
+            document.getElementById('imgPreview').src = it.foto;
+            document.getElementById('imgPreview').style.display = 'block';
+            document.getElementById('placeholderFoto').style.display = 'none';
+        }
+        document.getElementById('btnExcluir').style.display = 'block';
+    }
+
+    function excluir() { if(confirm("Remover este produto?")) { db.itens = db.itens.filter(i => i.id !== editId); salvarDB(); fecharModais(); } }
+
+    function render() {
+        const busca = document.getElementById('buscador').value.toLowerCase();
+        document.getElementById('pills').innerHTML = db.cats.map(c => `
+            <button class="pill ${filtro===c.nome?'active':''}" onclick="filtro='${c.nome}';render()">${c.nome}</button>
+        `).join('');
+
+        const lista = document.getElementById('lista');
+        lista.innerHTML = '';
+        const filtrados = db.itens.filter(i => (filtro==='Todos' || i.cat === filtro) && (i.nome.toLowerCase().includes(busca) || (i.codigo && i.codigo.includes(busca))));
+        
+        const hoje = new Date(); hoje.setHours(0,0,0,0);
+
+        filtrados.forEach(it => {
+            const lotesOrd = [...it.lotes].sort((a,b) => a.data.localeCompare(b.data));
+            const dataProx = new Date(lotesOrd[0].data + "T00:00:00");
+            const dias = Math.ceil((dataProx - hoje) / (86400000));
+            const conf = db.cats.find(c => c.nome === it.cat) || db.cats[0];
+            
+            let cor = 'verde';
+            if (dias <= conf.urgencia) cor = 'vermelho';
+            else if (dias <= conf.alerta) cor = 'amarelo';
+
+            lista.innerHTML += `
+                <div class="card ${cor}" onclick="editar(${it.id})">
+                    <div class="card-img-thumb">${it.foto ? `<img src="${it.foto}">` : '📦'}</div>
+                    <div class="card-info">
+                        <h3>${it.nome}</h3>
+                        <p>${it.cat} ${it.codigo ? '• ID: '+it.codigo : ''}</p>
+                        <div>${lotesOrd.map(l => `<span class="lote-tag">${l.qtd}un (${l.data.split('-').reverse().slice(0,2).join('/')})</span>`).join('')}</div>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function gerarRelatorio() {
+        let txt = "RELATÓRIO DE VALIDADES NEUVITA\n\n";
+        db.itens.forEach(i => {
+            txt += `${i.nome.toUpperCase()} (${i.cat})\n`;
+            i.lotes.forEach(l => txt += `- Qtd: ${l.qtd} | Venc: ${l.data.split('-').reverse().join('/')}\n`);
+            txt += `-------------------\n`;
+        });
+        const blob = new Blob([txt], {type: 'text/plain'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `Relatorio_${new Date().toLocaleDateString().replace(/\//g,'-')}.txt`;
+        a.click();
+    }
+
+    render();
+</script>
+</body>
+</html>
